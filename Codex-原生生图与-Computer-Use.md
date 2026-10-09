@@ -83,7 +83,7 @@ image_generation = true
 
 这一路径要求主目录不加载本地 Free 登录。仅把 `requires_openai_auth` 改成 `false`，但仍保留主目录的 Free 登录，可能仍然看不到原生生图工具
 
-## 3. 为原生浏览器插件指定登录目录
+## 3. 为原生浏览器插件指定目录
 
 在主目录的 `config.toml` 中添加完整的 `[mcp_servers.cua_repl]` 配置，内容取自**当前启用版本**的官方插件 `.mcp.json`，只把其 `env.CODEX_HOME` 改为 `browser-auth` 的绝对路径
 

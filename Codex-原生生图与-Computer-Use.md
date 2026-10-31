@@ -4,6 +4,8 @@
 
 本文中的 Computer Use 指官方 `unified-computer-use` 插件提供的浏览器能力，配置入口为 `cua_repl`。适用依据为 Codex 0.160.0 / 0.162.0 与 CC Switch 4.0.4；路径示例面向 Linux，其他系统需按实际安装位置调整。这是一种本地兼容配置，升级客户端或插件后需要重新核对
 
+登录目录分离只处理凭据来源。Desktop `26.1027.30824` 与独立 CLI / daemon 组合出现 `The browser access host is unavailable` 时，还需检查授权宿主的运行时连接参数，见[CLI 的 @Chrome 授权连接排障](Codex-CLI-的-Chrome-授权连接排障)
+
 ## 准备条件
 
 - Codex 桌面端已安装并启用官方 Computer Use 插件，Chrome 已连接到应用
@@ -181,6 +183,7 @@ CODEX_HOME="$HOME/.codex/browser-auth" codex login
 | 原生生图工具未出现 | 主目录是否仍加载 Free 登录、实际 Provider 是否有 Actor 标记与 `requires_openai_auth = false`、功能开关及模型图片输入能力 |
 | 生图已发起但失败 | CPR 上游的生图权限、额度与请求错误 |
 | 浏览器提示 `Codex auth token is unavailable` | 插件的 `CODEX_HOME`、子目录内置 `openai` 配置、登录是否有效 |
+| 浏览器提示 `The browser access host is unavailable` | Desktop 授权宿主连接参数是否传入实际插件进程，见[授权连接排障](Codex-CLI-的-Chrome-授权连接排障) |
 | `cua_repl` 无法启动 | 是否复制了完整服务器定义、安装路径和当前插件版本是否匹配 |
 | 浏览器列表为空 | Chrome 是否已连接到 Codex，不能仅凭 MCP 启动成功判断浏览器已连接 |
 

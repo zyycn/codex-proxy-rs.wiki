@@ -1,70 +1,77 @@
 # 用 Codex CLI 连接 CPR
 
-当账号和模型具备相应权限时，用同一把 CPR Client Key 就能在一个会话中切换 Daybreak、调用原生生图。先用 `codex --version` 查看版本，再选接入方式
+使用 CPR 生成的配置即可对话和写代码。账号、密钥和模型支持生图时，还可以直接调用原生生图工具。需要在同一会话里用 `/daybreak` 切换档位时，再按第 2 步改成命令认证。两种方式都用 CPR Client Key，无需把密钥写入 `auth.json`
 
-| 想做什么 | 选择哪种配置 |
+## 1. 复制基础配置
+
+在 CPR 的「API密钥」列表点「使用密钥」，或在密钥用量页点「配置」。选择 OpenAI，复制配置并保存到当前用户的 `config.toml`
+
+| 系统 | 默认文件 |
 | --- | --- |
-| 对话、写代码、原生生图 | **静态密钥**，直接复制配置 |
-| 同时用 `/daybreak` 切换档位 | **命令认证**，使用 Codex CLI 0.178.0 或更新版本 |
+| macOS、Linux、WSL 内的 CLI | `~/.codex/config.toml` |
+| 原生 Windows | `%USERPROFILE%\.codex\config.toml` |
 
-[Codex CLI 0.178.0](https://github.com/openai/codex/releases/tag/rust-v0.178.0) 增加了[命令认证下的 Daybreak 支持](https://github.com/openai/codex/pull/66721)。CLI 0.177.4 仅设置 `cyber_access_programs = true` 仍会提示需要登录。接入 CPR 无需另写 `auth.json`，也不用把上游账号的登录凭据交给客户端
+设置过 `CODEX_HOME` 时使用该目录下的 `config.toml`。已有配置先备份，再合并同名字段，避免重复定义 TOML 表。基础配置包含明文密钥，请限制文件访问权限，不要提交到 Git
 
-## 1. 复制配置
+如果只需要对话和生图，保留静态密钥，完全退出并重启 Codex，直接跳到第 3 步
 
-在 CPR 的「API密钥」列表点「使用密钥」，或在密钥用量页点「配置」，选择 OpenAI。已有配置先备份，在原有表中合并同名字段，避免重复定义
+## 2. 为 Daybreak 配置命令认证（可选）
 
-- **静态密钥**　将生成的内容保存到 `~/.codex/config.toml`，仅允许本人读取。完全退出并重启 Codex，直接跳到第 3 步
-- **命令认证**　复制配置到同一文件，再单独复制 Client Key。若页面没有认证方式选项，可按下方示例手动修改静态密钥模板
+先用 `codex --version` 确认版本。[Codex CLI 0.178.0](https://github.com/openai/codex/releases/tag/rust-v0.178.0) 增加了[命令认证下的 Daybreak 支持](https://github.com/openai/codex/pull/66721)。在 0.177.4 中只声明 `cyber_access_programs = true` 仍会提示需要登录
 
-Windows 默认配置文件为 `%USERPROFILE%\.codex\config.toml`。自定义过 `CODEX_HOME` 时修改该目录的 `config.toml`。下文的命令认证示例适用于 macOS 和 Linux
+完全退出 Codex，准备好当前的 Client Key。以下示例沿用 CPR 模板里的 `OpenAI`，如果修改过 `model_provider`，请相应替换所有表名中的 Provider ID，注意大小写
 
-## 2. 让 Codex 读取密钥
+1. 在 `[model_providers.OpenAI]` 中删除 `experimental_bearer_token`，如果配过 `env_key` 也一并删除。保留 `requires_openai_auth = false`、`base_url` 和指向同一网关的 `model_catalog_url`
+2. 在已有的 `[model_providers.OpenAI.capabilities]` 中启用 `cyber_access_programs`。保留原来的压缩设置，以及模板中的 `api_key_model_discovery = true`、`image_generation = true` 和 `X-OpenAI-Actor-Authorization = "proxy-managed"`
+3. 从下面三种方式中选择一种，在配置文件末尾添加对应的 `[model_providers.OpenAI.auth]` 表。已有该表时替换其内容。密钥由命令的标准输出提供，不要把密钥本身写进 `args`
 
-命令认证会在需要时运行指定程序，把标准输出作为访问 CPR 的密钥。从静态密钥切换时，先移除该 Provider 的 `experimental_bearer_token` 和 `env_key`，再从下面两种方式中选择一种
-
-### 方式 A · 从当前终端读取
-
-确认用户配置包含以下内容，把两个示例地址和模型名换成自己的。示例中的 `OpenAI` 是自定义 Provider ID，大小写要与各表名一致
+修改后的能力配置如下
 
 ```toml
-model_provider = "OpenAI"
-model = "gpt-6-luna"
+[model_providers.OpenAI.capabilities]
+remote_compaction = "v2"
+cyber_access_programs = true
+```
 
-[model_providers.OpenAI]
-name = "OpenAI"
-base_url = "https://your-cpr.example/v1"
-model_catalog_url = "https://your-cpr.example/v1/models"
-wire_api = "responses"
-requires_openai_auth = false
+### macOS / Linux / WSL · 读取环境变量
 
+```toml
 [model_providers.OpenAI.auth]
 command = "/usr/bin/printenv"
 args = ["CPR_API_KEY"]
-
-[model_providers.OpenAI.capabilities]
-cyber_access_programs = true
-
-[model_providers.OpenAI.http_headers]
-X-OpenAI-Actor-Authorization = "proxy-managed"
-
-[features]
-api_key_model_discovery = true
-image_generation = true
 ```
 
-在 Bash 或 Zsh 中执行下面这行。出现提示后粘贴 Client Key，按回车，输入不会回显。不要加 `Bearer` 前缀
+在 Bash 或 Zsh 中执行下面这行，按提示粘贴 Client Key 并回车。输入不会回显，密钥前不要加 `Bearer`
 
 ```sh
 printf 'CPR Client Key: ' && read -rs CPR_API_KEY && export CPR_API_KEY && printf '\n'
 ```
 
-完全退出 Codex，在同一终端执行 `codex`。新终端需要重新设置变量。该终端启动的子进程可能继承密钥，用完后执行 `unset CPR_API_KEY`
+在同一终端启动 `codex`，使用完可执行 `unset CPR_API_KEY`
 
-### 方式 B · 从本机文件读取
+### Windows · 通过 PowerShell 读取环境变量
 
-如果希望换终端后直接启动，可把 Client Key 单独存放在仅本人可读的文件中。文件只写一行密钥，权限设为 `600`，不要提交到 Git
+[Windows 支持命令认证](https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway#configure-the-windows-app)。以下示例使用 Windows PowerShell 5.1 的默认路径，若安装位置不同请替换。TOML 路径用单引号保留反斜杠
 
-将上面示例中的整个 `[model_providers.OpenAI.auth]` 表替换为以下内容。把路径换成本机文件的绝对路径，保留引号，不要使用 `~`
+```toml
+[model_providers.OpenAI.auth]
+command = 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
+args = ["-NoProfile", "-NonInteractive", "-Command", "$env:CPR_API_KEY"]
+```
+
+在 PowerShell 中执行下面这行，按提示粘贴 Client Key 并回车。[`Read-Host`](https://learn.microsoft.com/zh-cn/powershell/module/microsoft.powershell.utility/read-host?view=powershell-5.1) 会隐藏输入内容，环境变量中保存的是明文
+
+```powershell
+$env:CPR_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'CPR Client Key' -AsSecureString)).Password
+```
+
+在同一窗口启动 `codex`，使用完可执行 `Remove-Item Env:CPR_API_KEY`
+
+以上两种环境变量方式只对当前终端及其子进程生效，换终端后需要重新设置。不要在共享终端或日志中输出密钥
+
+### macOS / Linux / WSL · 读取本机文件
+
+若希望换终端后直接启动，可把 Client Key 单独存放在仅本人可读的文件中。文件只写一行密钥，权限设为 `600`，不要提交到 Git。把下面的路径换成该文件的绝对路径，不要使用 `~`
 
 ```toml
 [model_providers.OpenAI.auth]
@@ -85,7 +92,7 @@ args = ["/absolute/path/to/cpr-key"]
 | 现象 | 检查方法 |
 | --- | --- |
 | `/daybreak` 仍提示需要登录 | 检查 CLI 版本、实际启用的 Provider 和 `auth.command`。仅设置 `daybreak = true` 无法满足认证条件 |
-| 提示获取密钥失败 | 方式 A 需从设置了变量的终端启动，确认 `/usr/bin/printenv` 存在。方式 B 检查文件绝对路径和读取权限 |
+| 提示获取密钥失败 | 检查认证程序的路径。使用环境变量时，从设置了变量的终端启动。使用文件时，检查绝对路径和读取权限 |
 | 目录里没有 Daybreak 档位 | 用同一把 Key 请求 `GET /v1/models?client_version=0.178.0`，查看目标模型的 `available_access_programs.cyber`。直接请求 `/v1/models` 只返回普通列表。使用远程目录时移除 `model_catalog_json` 覆盖 |
 | 有模型但无法选择档位 | 让管理员刷新相关账号的模型目录，核对 Key 的分组和该模型实际获准的档位。配置不会授予上游权限 |
 | 没有原生生图工具 | 核对模型的图片输入能力、`image_generation`、`requires_openai_auth = false` 和 Actor 请求头。客户端缓存的 Free 登录也可能影响[工具是否显示](https://github.com/openai/codex/blob/1009efd55b938f3e7c7e04d2ca19e4e54b2d389d/codex-rs/core/src/tools/spec_plan.rs#L1060-L1095) |

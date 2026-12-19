@@ -21,6 +21,7 @@
 
 - [原生生图](https://github.com/zyycn/codex-proxy-rs/wiki/Codex-CLI-原生生图)可以直接使用上面的静态密钥配置
 - 要在同一会话里[切换 Daybreak](https://github.com/zyycn/codex-proxy-rs/wiki/Codex-CLI-切换-Daybreak)，请改用命令认证。仍然使用同一把 Client Key
+- 要用脚本读取视频片段或让模型分析画面和声音，见[视频理解调用示例](https://github.com/zyycn/codex-proxy-rs/wiki/视频理解调用示例)
 
 通过 CC Switch 一键导入会重建 Provider。需要保留命令认证或生图设置时，请直接使用 CPR 生成的 `config.toml` 并合并已有配置
 
